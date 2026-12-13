@@ -1,4 +1,5 @@
-// main.ts — Intent Thief's hand-in. Copies game/ and screenshots/ into the
+// main.ts — Intent Thief v2 hand-in (96 cards, 28 enemies, 5 acts, FORGE+ECHO).
+// Copies game/ and screenshots/ into the
 // output directory and writes dossier.json with buildDossier from the kit's
 // vendor file. Node 22 runs this as-is; two runs write byte-identical output.
 import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
