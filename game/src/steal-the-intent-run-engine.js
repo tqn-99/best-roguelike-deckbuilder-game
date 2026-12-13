@@ -1,9 +1,11 @@
 // steal-the-intent-run-engine.js
-// INTENT THIEF: every enemy shows its next move as a numbered intent.
+// INTENT THIEF v2: every enemy shows its next move as a numbered intent.
 // STEAL that intent and it becomes a card in your hand — the enemy stands
-// there with empty hands and loses the turn. Cards tear each time they are
-// played; the third play tears a card in half for double effect, forever.
-import { CARDS, ENEMIES, RELICS, ACTS } from "./forty-eight-cards-fourteen-enemies-twelve-relics.js";
+// there with empty hands and loses the turn. FORGE fuses a stolen intent
+// with one of your cards into a single forged card with both effects.
+// Stolen and forged cards ECHO when played: the effect repeats at half.
+// Cards tear each time they are played; torn in half = double, then gone.
+import { CARDS, ENEMIES, RELICS, ACTS, BOSS_IDS } from "./ninety-six-cards-twenty-eight-enemies-twenty-four-relics.js";
 
 export function mulberry(seed) {
   let a = seed >>> 0;
@@ -22,7 +24,7 @@ export function newRun(seed = 20261212) {
   uid = 1;
   const s = { seed, rng: mulberry(seed), screen: "map", act: 0, row: -1,
     hp: 74, maxHp: 74, gold: 99, deck: [], relics: [], log: [], battle: null,
-    reward: null, choice: null, stolenTotal: 0, tornTotal: 0, battlesWon: 0,
+    reward: null, choice: null, stolenTotal: 0, tornTotal: 0, forgedTotal: 0, battlesWon: 0,
     help: false, flash: "", target: 0 };
   const starter = [0,1,16,6,7,8,9,15,25,34,3,13];
   s.deck = starter.map(inst);
@@ -34,13 +36,13 @@ export function log(s, msg) { s.log.unshift(msg); s.log = s.log.slice(0, 6); }
 
 export function makeMap(s) {
   const rows = [];
-  for (let r = 0; r < 7; r++) {
+  for (let r = 0; r < 9; r++) {
     const row = [];
     for (let c = 0; c < 3; c++) {
       let kind = "battle";
       const roll = s.rng();
-      if (r === 6) kind = "boss";
-      else if (r === 2 || r === 5) kind = c === 1 ? "elite" : (roll < 0.5 ? "rest" : "shop");
+      if (r === 8) kind = "boss";
+      else if (r === 3 || r === 6) kind = c === 1 ? "elite" : (roll < 0.5 ? "rest" : "shop");
       else if (roll < 0.16) kind = "event";
       else if (roll < 0.30) kind = "shop";
       else if (roll < 0.42) kind = "rest";
@@ -51,20 +53,20 @@ export function makeMap(s) {
   }
   return rows;
 }
-export const available = (s) => s.map[Math.min(s.row + 1, 6)] || [];
+export const available = (s) => s.map[Math.min(s.row + 1, 8)] || [];
 
 function shuffle(s, arr) { for (let i = arr.length - 1; i > 0; i--) {
   const j = Math.floor(s.rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
 
 export function startBattle(s, kind) {
   const act = ACTS[s.act];
+  const pool = ENEMIES.map((e) => e.id).filter((id) => !BOSS_IDS.includes(id));
+  const pick = () => pool[Math.floor(s.rng() * pool.length)];
   let ids;
   if (kind === "boss") ids = [act.boss];
-  else if (kind === "elite") ids = [2 + Math.floor(s.rng() * 10), Math.floor(s.rng() * 12)];
-  else ids = s.rng() < 0.45
-    ? [Math.floor(s.rng() * 12), Math.floor(s.rng() * 12)]
-    : [Math.floor(s.rng() * 12)];
-  const scale = 1 + s.act * 0.35 + (kind === "elite" ? 0.3 : 0);
+  else if (kind === "elite") ids = [pick(), pick()];
+  else ids = s.rng() < 0.45 ? [pick(), pick()] : [pick()];
+  const scale = 1 + s.act * 0.3 + (kind === "elite" ? 0.3 : 0);
   const enemies = ids.map((id) => { const e = ENEMIES[id];
     const hp = Math.round(e.hp * scale);
     return { id, name: e.name, hp, maxHp: hp, block: 0, strength: 0,
@@ -113,6 +115,34 @@ export function stealIntent(s, ei) {
   return true;
 }
 
+// FORGE: fuse a stolen intent in hand with the next card beside it into one
+// forged card carrying BOTH effects. Costs 1 Energy (0 with Forger's Glove).
+export function forgeIntent(s) {
+  const b = s.battle; if (!b || s.screen !== "battle") return false;
+  const si = b.hand.findIndex((c) => c.stolen && c.stolen.kind === "stolen");
+  if (si < 0) { s.flash = "FORGE needs a stolen intent in hand — steal first."; return false; }
+  const oi = b.hand.findIndex((c, i) => i !== si && !c.stolen);
+  if (oi < 0) { s.flash = "FORGE needs one of your cards beside the stolen intent."; return false; }
+  const cost = hasRelic(s, "Forger's Glove") ? 0 : 1;
+  if (b.energy < cost) { s.flash = "Not enough Energy to FORGE."; return false; }
+  b.energy -= cost;
+  const stolen = b.hand[si].stolen, other = cardOf(b.hand[oi]);
+  const forged = { name: "Forged: " + stolen.name.replace("Stolen: ", "") + " + " + other.name,
+    cost: other.cost, kind: "forged",
+    dmg: stolen.dmg + other.dmg, block: stolen.block + other.block,
+    draw: stolen.draw + other.draw, energy: stolen.energy + other.energy,
+    heal: stolen.heal + other.heal,
+    text: "Both effects. Echoes at half." };
+  const tears = b.hand[oi].tears;
+  b.hand = b.hand.filter((c, i) => i !== si && i !== oi);
+  b.hand.unshift({ uid: uid++, cardId: -1, tears, stolen: forged });
+  s.forgedTotal++;
+  if (hasRelic(s, "Inkwell Heart")) s.hp = Math.min(s.maxHp, s.hp + 3);
+  log(s, "FORGED “" + forged.name + "” — both effects, one card.");
+  s.flash = "Forged! Play it and it ECHOES at half effect.";
+  return true;
+}
+
 export function playCard(s, hi) {
   const b = s.battle; if (!b || s.screen !== "battle") return false;
   const c = b.hand[hi]; if (!c) return false;
@@ -136,8 +166,18 @@ export function playCard(s, hi) {
   b.block += card.block * mult;
   s.hp = Math.min(s.maxHp, s.hp + card.heal * mult);
   b.energy += card.energy * mult;
-  if (card.name === "Pickpocket") b.stealFree = true;
+  if (card.name === "Pickpocket" || card.name === "Moonlight Heist") b.stealFree = true;
   if (card.draw) drawCards(s, card.draw * mult);
+  // ECHO: a stolen or forged card rings again at half effect.
+  if (c.stolen) {
+    const echoDmg = target && target.hp > 0 ? Math.ceil(card.dmg / 2) : 0;
+    if (echoDmg) { const through = Math.max(0, echoDmg - target.block);
+      target.block = Math.max(0, target.block - echoDmg); target.hp -= through; }
+    b.block += Math.ceil(card.block / 2);
+    s.hp = Math.min(s.maxHp, s.hp + Math.ceil(card.heal / 2));
+    log(s, "ECHO — " + card.name + " repeats at half effect" +
+      (echoDmg ? " (" + echoDmg + " more to " + target.name + ")" : "") + ".");
+  }
   if (tornInHalf) { s.tornTotal++; b.tearsThisBattle++;
     s.deck = s.deck.filter((d) => d.uid !== c.uid);
     if (b.tearsThisBattle === 3 && hasRelic(s, "The Blank Page"))
@@ -192,7 +232,7 @@ export function takeReward(s, pickIdx) {
   if (s.reward.relic !== null && !s.relics.includes(s.reward.relic)) {
     s.relics.push(s.reward.relic); log(s, "Relic: " + RELICS[s.reward.relic].name + "."); }
   const wasBoss = s.reward.boss; s.reward = null;
-  if (wasBoss) { if (s.act >= 2) { s.screen = "victory"; return; }
+  if (wasBoss) { if (s.act >= ACTS.length - 1) { s.screen = "victory"; return; }
     s.act++; s.row = -1; s.map = makeMap(s); s.hp = Math.min(s.maxHp, s.hp + 20);
     log(s, ACTS[s.act].name + " — healed 20. New map, meaner intents."); }
   s.screen = "map";
@@ -209,7 +249,7 @@ export function enterRoom(s, node) {
       { label: "Repair every tear in the deck", run: () => s.deck.forEach((c) => c.tears = 0) },
       { label: "Tear a card on purpose — gain a relic roll", run: () => {
         const c = s.deck[Math.floor(s.rng() * s.deck.length)]; if (c) c.tears = 2; s.gold += 30; } }] };
-  else if (node.kind === "shop") { const c1 = Math.floor(s.rng() * 48), c2 = Math.floor(s.rng() * 48);
+  else if (node.kind === "shop") { const c1 = Math.floor(s.rng() * CARDS.length), c2 = Math.floor(s.rng() * CARDS.length);
     s.choice = { title: "SHOP · gold " + s.gold,
       options: [
         { label: "Buy " + CARDS[c1].name + " — " + Math.round(55 * discount) + "g",

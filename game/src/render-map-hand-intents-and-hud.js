@@ -3,7 +3,7 @@
 // the branching room MAP (left), the HAND of named cards (bottom), the
 // ENERGY counter (big orb, partly spent), enemies with numbered INTENTS
 // (centre, each with a STEAL button), and the DECK (piles + count in HUD).
-import { CARDS, ENEMIES, RELICS, ACTS, ROOM_KINDS } from "./forty-eight-cards-fourteen-enemies-twelve-relics.js";
+import { CARDS, ENEMIES, RELICS, ACTS, ROOM_KINDS } from "./ninety-six-cards-twenty-eight-enemies-twenty-four-relics.js";
 import { cardOf, available } from "./steal-the-intent-run-engine.js";
 
 export const hitboxes = [];
@@ -42,7 +42,7 @@ export function draw(g, s, t, mouse) {
   else drawEnd(g, s);
   if (s.screen === "reward") drawReward(g, s, mouse);
   if (s.help) drawHelp(g);
-  txt(g, "48 named cards · 14 enemies with intents · 3 acts · 12 relics · every card tears — torn in half = ×2, then gone",
+  txt(g, "96 named cards · 28 enemies with intents · 5 acts · 24 relics · STEAL → FORGE → ECHO · torn in half = ×2, then gone",
     640, 471, 13, MUTED, "center", 600);
 }
 
@@ -50,26 +50,26 @@ function drawTopBar(g, s) {
   g.fillStyle = "#0a1120"; g.fillRect(0, 0, 1280, 46);
   txt(g, "INTENT THIEF", 14, 23, 27, GOLD, "left", 900);
   txt(g, "— steal their next move, play it as a card", 196, 24, 19, TEXT, "left", 800);
-  txt(g, "♥ " + s.hp + "/" + s.maxHp, 742, 23, 20, "#ff8a8e", "left", 900);
-  txt(g, "◈ " + s.gold + " gold", 852, 23, 19, GOLD, "left", 900);
-  txt(g, "🂠 deck " + s.deck.length, 972, 23, 19, TEXT, "left", 900);
-  txt(g, "stolen " + s.stolenTotal + " · torn " + s.tornTotal, 1078, 23, 16, PURPLE, "left", 800);
+  txt(g, "♥ " + s.hp + "/" + s.maxHp, 700, 23, 20, "#ff8a8e", "left", 900);
+  txt(g, "◈ " + s.gold + " gold", 800, 23, 19, GOLD, "left", 900);
+  txt(g, "🂠 deck " + s.deck.length, 912, 23, 19, TEXT, "left", 900);
+  txt(g, "stolen " + s.stolenTotal + " · forged " + (s.forgedTotal || 0) + " · torn " + s.tornTotal, 1270, 23, 15, PURPLE, "right", 800);
 }
 
 function drawMap(g, s, t) {
   box(g, 8, 54, 240, 404, PANEL, "#33477a");
   txt(g, ACTS[s.act].name, 128, 72, 15, GOLD, "center", 900);
   txt(g, "MAP OF ROOMS — boss ends the act", 128, 90, 12, MUTED, "center", 700);
-  const my = (n) => 424 - n.row * 43;
+  const my = (n) => 430 - n.row * 34;
   // branching paths between rows
   g.strokeStyle = "rgba(159,178,216,0.45)"; g.lineWidth = 2;
-  for (let r = 0; r < 6; r++) for (const n of s.map[r]) for (const m of s.map[r + 1])
+  for (let r = 0; r < 8; r++) for (const n of s.map[r]) for (const m of s.map[r + 1])
     if (Math.abs(n.col - m.col) <= 1) { g.beginPath(); g.moveTo(n.x, my(n)); g.lineTo(m.x, my(m)); g.stroke(); }
   const avail = s.screen === "map" ? available(s) : [];
   for (const row of s.map) for (const n of row) {
     const isAvail = avail.includes(n);
     const pulse = isAvail ? 3 + Math.sin(t / 220) * 2 : 0;
-    g.beginPath(); g.arc(n.x, my(n), 15 + pulse, 0, 7);
+    g.beginPath(); g.arc(n.x, my(n), 12 + pulse, 0, 7);
     g.fillStyle = n.done ? TEAL : n.kind === "boss" ? RED : isAvail ? GOLD : PANEL2; g.fill();
     g.strokeStyle = isAvail ? "#fff3d6" : "#0a1120"; g.lineWidth = isAvail ? 3 : 2; g.stroke();
     txt(g, ROOM_KINDS[n.kind].icon, n.x, my(n) + 1, 15, n.done || isAvail ? "#101826" : TEXT, "center", 900);
@@ -77,7 +77,7 @@ function drawMap(g, s, t) {
   }
   const next = avail[0];
   txt(g, s.screen === "map" && next ? "▶ choose a glowing room" :
-    "rooms cleared: " + s.map.flat().filter((n) => n.done).length + " / 21",
+    "rooms cleared: " + s.map.flat().filter((n) => n.done).length + " / 27",
     128, 450, 12, TEAL, "center", 800);
   // relics under map title area, named
   wrap(g, "RELICS: " + (s.relics.length ? s.relics.map((r) => RELICS[r].name).join(" · ") : "none yet — elites drop them"),
@@ -96,7 +96,8 @@ function drawEnemy(g, s, e, x, y, t, idx) {
   g.fillStyle = "#0a1120"; g.beginPath(); g.arc(x, y - 12 + bob, 26, 0, 7); g.fill();
   g.fillStyle = e.stolenFrom ? MUTED : GOLD;
   g.beginPath(); g.arc(x - 10, y - 14 + bob, 5, 0, 7); g.arc(x + 10, y - 14 + bob, 5, 0, 7); g.fill();
-  txt(g, dead ? "✕" : ["♟", "🦋", "♜", "☂", "🕯", "♞", "📚", "🪞", "🔔", "🎉", "🗝", "🐍", "♛", "✒"][e.id] || "♟",
+  txt(g, dead ? "✕" : ["♟", "🦋", "♜", "☂", "🕯", "♞", "📚", "🪞", "🔔", "🎉", "🗝", "🐍", "♛", "✒",
+    "👺", "🐺", "♞", "🔨", "🤿", "🦢", "💸", "🗿", "🔐", "🕷", "⛪", "🐙", "🧽", "📖"][e.id] || "♟",
     x, y + 24 + bob, 30, TEXT, "center");
   g.restore();
   txt(g, e.name, x, y + 58, 17, TEXT, "center", 900);
@@ -128,24 +129,26 @@ function drawEnemy(g, s, e, x, y, t, idx) {
 function drawCard(g, c, x, y, w, h, opts = {}) {
   const card = cardOf(c);
   const lift = opts.hover ? -14 : 0;
-  box(g, x, y + lift, w, h, c.stolen ? "#e9d5ff" : PARCH, c.stolen ? PURPLE : "#8a6d3b");
-  g.fillStyle = card.kind === "attack" ? RED : card.kind === "stolen" ? "#7c3aed" :
-    card.kind === "power" ? GOLD : TEAL;
+  box(g, x, y + lift, w, h, card.kind === "forged" ? "#fde68a" : c.stolen ? "#e9d5ff" : PARCH,
+    card.kind === "forged" ? "#b45309" : c.stolen ? PURPLE : "#8a6d3b");
+  g.fillStyle = card.kind === "attack" ? RED : card.kind === "forged" ? "#b45309" :
+    card.kind === "stolen" ? "#7c3aed" : card.kind === "power" ? GOLD : TEAL;
   g.fillRect(x, y + lift, w, 8);
   // cost orb
   g.beginPath(); g.arc(x + 20, y + lift + 26, 16, 0, 7);
   g.fillStyle = "#2563eb"; g.fill(); g.strokeStyle = "#dbeafe"; g.lineWidth = 2; g.stroke();
   txt(g, String(card.cost), x + 20, y + lift + 27, 20, "#fff", "center", 900);
-  wrap(g, card.name, x + 42, y + lift + 20, w - 48, 16, "#241a08", 17);
+  wrap(g, card.name, x + 42, y + lift + 18, w - 48, card.name.length > 24 ? 13 : 16, "#241a08", 15);
   const bits = [];
   if (card.dmg) bits.push("⚔ " + card.dmg);
   if (card.block) bits.push("BLK " + card.block);
   if (card.draw) bits.push("DRAW+" + card.draw);
   if (card.energy) bits.push("⚡+" + card.energy);
   if (card.heal) bits.push("♥+" + card.heal);
-  txt(g, bits.join("  ") || "—", x + w / 2, y + lift + 62, 21, "#7c2d12", "center", 900);
-  wrap(g, card.text, x + 10, y + lift + 86, w - 20, 12, "#4a3a1a", 14);
-  if (c.stolen) txt(g, "★ STOLEN INTENT ★", x + w / 2, y + lift + h - 13, 12, "#7c3aed", "center", 900);
+  txt(g, bits.join("  ") || "—", x + w / 2, y + lift + 76, 20, "#7c2d12", "center", 900);
+  wrap(g, card.text, x + 10, y + lift + 98, w - 20, 12, "#4a3a1a", 14);
+  if (card.kind === "forged") txt(g, "⚒ FORGED · ECHOES ×½ ⚒", x + w / 2, y + lift + h - 13, 12, "#92400e", "center", 900);
+  else if (c.stolen) txt(g, "★ STOLEN · ECHOES ×½ ★", x + w / 2, y + lift + h - 13, 12, "#7c3aed", "center", 900);
   else if (c.tears > 0) {
     txt(g, "✂".repeat(c.tears), x + w - 8, y + lift + 22, 15, RED, "right", 900);
     txt(g, "torn " + c.tears + "/3" + (c.tears === 2 ? " · splits ×2!" : ""),
@@ -166,8 +169,8 @@ function drawBattle(g, s, t, mouse) {
       n === 1 ? 720 : 590 + i * 300, 202, t, i));
     // turn + steal banner
     box(g, 430, 50, 560, 27, "#2e1065", PURPLE);
-    txt(g, "TURN " + b.turn + " · click an intent to STEAL it into your hand · keys 1–5 play · E end turn",
-      710, 64, 14, "#e9d5ff", "center", 800);
+    txt(g, "TURN " + b.turn + " · STEAL → FORGE (F) → ECHO · keys 1–5 play · E end turn",
+      710, 64, 15, "#e9d5ff", "center", 800);
     // log
     box(g, 1012, 54, 260, 118, PANEL, "#33477a");
     txt(g, "RUN LOG", 1024, 68, 13, GOLD, "left", 900);
@@ -204,6 +207,13 @@ function drawHand(g, s, mouse) {
   box(g, 1176, 330, 88, 92, PANEL2, MUTED);
   txt(g, "DISCARD", 1220, 356, 12, MUTED, "center", 900);
   txt(g, String(b.discard.length), 1220, 384, 24, TEXT, "center", 900);
+  // FORGE button — fuses stolen intent + your card
+  const canForge = b.hand.some((c) => c.stolen && c.stolen.kind === "stolen") &&
+    b.hand.some((c) => !c.stolen);
+  box(g, 1176, 196, 88, 58, canForge ? "#b45309" : "#334155", canForge ? "#fde68a" : MUTED);
+  txt(g, "⚒ FORGE", 1220, 216, 16, canForge ? "#fff7ed" : MUTED, "center", 900);
+  txt(g, canForge ? "intent+card (F)" : "steal first (F)", 1220, 238, 11, canForge ? "#fde68a" : MUTED, "center", 800);
+  hit(1176, 196, 88, 58, "forge", 0);
   // END TURN
   box(g, 1176, 262, 88, 52, RED, "#fecdd3");
   txt(g, "END", 1220, 280, 18, "#fff", "center", 900);
@@ -264,8 +274,8 @@ function drawEnd(g, s) {
     : "The map keeps your deck. Somewhere, an intent you never stole is still waiting.",
     768, 176, 17, TEXT, "center", 700);
   const stats = [["Battles won", s.battlesWon], ["Intents stolen", s.stolenTotal],
-    ["Cards torn in half", s.tornTotal], ["Gold", s.gold], ["Deck size", s.deck.length],
-    ["Relics", s.relics.length]];
+    ["Cards forged", s.forgedTotal || 0], ["Cards torn in half", s.tornTotal],
+    ["Deck size", s.deck.length], ["Relics", s.relics.length]];
   stats.forEach((st, i) => { const x = 430 + (i % 3) * 240, y = 240 + Math.floor(i / 3) * 84;
     box(g, x, y, 210, 66, PANEL, "#33477a");
     txt(g, String(st[1]), x + 105, y + 24, 26, GOLD, "center", 900);
@@ -283,12 +293,13 @@ function drawHelp(g) {
     "1 · Enemies announce their NEXT MOVE as a numbered intent (⚔ 12, 🛡 10, ▲ 3).",
     "2 · Click STEAL INTENT (or press S): that move leaves their head and becomes",
     "     a free card in YOUR hand. The enemy stands empty-handed and skips its turn.",
-    "3 · Play cards with mouse or keys 1–5. Energy refills every turn (E = end turn).",
+    "3 · FORGE (F): fuse a stolen intent with one of your cards — both effects, one card.",
+    "     Stolen and forged cards ECHO when played: the effect repeats at half strength.",
     "4 · Cards TEAR as you play them. Torn in half: double effect,",
     "     then it leaves your deck for the rest of the run. Spend your best cards wisely.",
-    "5 · Climb the branching map: battles, elites (relics), rests, shops, strange rooms.",
-    "     Each act ends at a BOSS. Beat the Author in Act III to win the run.",
-    "Keys: 1–5 play card · S steal first intent · E/Enter end turn · Tab target · H help · R restart",
+    "5 · Climb 5 acts of branching maps: battles, elites, rests, shops, strange rooms.",
+    "     Each act ends at a BOSS. Beat the Author in Act V to win the run.",
+    "Keys: 1–5 play · S steal · F forge · E/Enter end turn · Tab target · H help · R restart",
   ];
   lines.forEach((l, i) => txt(g, l, 240, 122 + i * 34, 17, TEXT, "left", 700));
 }

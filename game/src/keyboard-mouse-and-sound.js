@@ -3,9 +3,9 @@
 // Keys: 1-5 play card · S steal first intent · E/Enter end turn · Tab target
 //       H help · R restart. Static, offline, no network requests.
 import { draw, hitboxes } from "./render-map-hand-intents-and-hud.js";
-import { newRun, enterRoom, playCard, stealIntent, endTurn, takeReward,
+import { newRun, enterRoom, playCard, stealIntent, forgeIntent, endTurn, takeReward,
   takeChoice, startBattle, inst, log } from "./steal-the-intent-run-engine.js";
-import { CARDS } from "./forty-eight-cards-fourteen-enemies-twelve-relics.js";
+import { CARDS } from "./ninety-six-cards-twenty-eight-enemies-twenty-four-relics.js";
 
 const canvas = document.getElementById("intent-thief-canvas");
 const g = canvas.getContext("2d");
@@ -28,6 +28,7 @@ function act(action, arg) {
   if (action === "room") { enterRoom(s, arg); beep(392); }
   else if (action === "card") { if (playCard(s, arg)) beep(660); }
   else if (action === "steal") { if (stealIntent(s, arg)) beep(880, 110); }
+  else if (action === "forge") { if (forgeIntent(s)) beep(990, 130); }
   else if (action === "target") { s.target = arg; beep(440, 40); }
   else if (action === "endturn") { endTurn(s); beep(262); }
   else if (action === "reward") { takeReward(s, arg); beep(784); }
@@ -53,7 +54,8 @@ window.addEventListener("keydown", (ev) => {
   } else if (k === "s" && s.battle) {
     const i = s.battle.enemies.findIndex((e) => e.hp > 0 && !e.stolenFrom);
     if (i >= 0) act("steal", i);
-  } else if (k === "e" || k === "enter") act("endturn", 0);
+  } else if (k === "f" && s.battle) act("forge", 0);
+  else if (k === "e" || k === "enter") act("endturn", 0);
   else if (k === "tab") { ev.preventDefault();
     if (s.battle) s.target = (s.target + 1) % s.battle.enemies.length; }
   else if (k === "h") s.help = !s.help;
@@ -73,33 +75,36 @@ function setHand(s2, specs) {
 function stage(shot) {
   s = newRun(seed);
   if (shot === "cover") {
-    s.act = 1; s.hp = 47; s.gold = 183; s.relics = [2, 1, 8];
-    s.stolenTotal = 7; s.tornTotal = 2;
-    s.deck = [0,1,6,7,9,15,16,21,25,30,34,40,44,46,47,13,18,27,36,42].map(inst);
-    markMap(s, 3, 1); startBattle(s, "elite");
+    s.act = 2; s.hp = 47; s.gold = 183; s.relics = [2, 12, 13, 8];
+    s.stolenTotal = 11; s.forgedTotal = 4; s.tornTotal = 2;
+    s.deck = [0,1,6,7,9,15,16,21,25,30,34,40,44,46,47,13,18,27,36,42,48,53,60,71,84,95].map(inst);
+    markMap(s, 4, 1); startBattle(s, "elite");
     s.battle.enemies = [
-      { id: 6, name: "Archivist", hp: 31, maxHp: 62, block: 0, strength: 0, vulnerable: 0,
-        intent: { kind: "attack", value: 15, label: "Due Date" }, stolenFrom: false },
-      { id: 8, name: "Bell Ringer", hp: 40, maxHp: 54, block: 6, strength: 3, vulnerable: 0,
-        intent: { kind: "attack", value: 11, label: "Second Toll" }, stolenFrom: false }];
+      { id: 16, name: "Echo Knight", hp: 31, maxHp: 70, block: 0, strength: 0, vulnerable: 0,
+        intent: { kind: "attack", value: 10, label: "Echo Strike" }, stolenFrom: false },
+      { id: 17, name: "Forge Golem", hp: 52, maxHp: 91, block: 6, strength: 3, vulnerable: 0,
+        intent: { kind: "attack", value: 18, label: "White Heat" }, stolenFrom: false }];
     s.battle.turn = 3; s.battle.energy = 2; s.battle.maxEnergy = 4; s.battle.block = 9;
     setHand(s, [
-      { stolen: { name: "Stolen: Shush", cost: 0, kind: "stolen", dmg: 10, block: 0, draw: 0,
+      { stolen: { name: "Forged: First Strike + Marked Card", cost: 1, kind: "forged", dmg: 19, block: 0, draw: 0,
+        energy: 0, heal: 0, text: "Both effects. Echoes at half." } },
+      { stolen: { name: "Stolen: Hammerfall", cost: 0, kind: "stolen", dmg: 14, block: 0, draw: 0,
         energy: 0, heal: 0, text: "Their next move, now yours. Free. Single use." } },
-      { id: 16 }, { id: 8 }, { id: 46, tears: 2 }, { id: 9 }]);
-    s.battle.draw = s.deck.slice(0, 14); s.battle.discard = s.deck.slice(14, 20);
-    s.flash = "Intent stolen last turn — now play “Shush” back at the Archivist.";
-    s.log = ["STOLE “Shush” (10) from Archivist → card in hand.",
-      "Marked Card → 9 to Archivist.", "Bell Ringer grew stronger (+3).",
-      "Final Draft is torn 2/3 — one tear from splitting ×2."];
+      { id: 8 }, { id: 95, tears: 2 }, { id: 9 }]);
+    s.battle.draw = s.deck.slice(0, 18); s.battle.discard = s.deck.slice(18, 26);
+    s.flash = "FORGED “First Strike + Marked Card” = 19 damage, then ECHOES for 10 more.";
+    s.log = ["FORGED “First Strike + Marked Card” — both effects, one card.",
+      "STOLE “Hammerfall” (14) from Forge Golem → card in hand.",
+      "Echo Knight announces Echo Strike (10).",
+      "The Author's Pen is torn 2/3 — one tear from splitting ×2."];
   } else if (shot === "map") {
-    s.hp = 58; s.gold = 124; s.relics = [2, 5]; s.stolenTotal = 3; s.tornTotal = 1;
-    s.deck = [0,0,1,6,6,7,9,15,16,21,25,30,34,40].map(inst);
+    s.hp = 58; s.gold = 124; s.relics = [2, 12, 5]; s.stolenTotal = 5; s.forgedTotal = 2; s.tornTotal = 1;
+    s.deck = [0,0,1,6,6,7,9,15,16,21,25,30,34,40,48,49,53,60,71,84].map(inst);
     s.deck[3].tears = 2; s.deck[8].tears = 1;
-    markMap(s, 1, 1); s.screen = "map";
-    log(s, "Elite beaten. Relic: Glass Eye.");
+    markMap(s, 2, 1); s.screen = "map";
+    log(s, "Elite beaten. Relic: Forger's Glove — FORGE is free.");
   } else if (shot === "steal") {
-    s.hp = 39; s.gold = 141; s.relics = [2, 8]; s.stolenTotal = 9; s.tornTotal = 3;
+    s.hp = 39; s.gold = 141; s.relics = [2, 12, 8]; s.stolenTotal = 9; s.forgedTotal = 3; s.tornTotal = 3;
     s.deck = [0,1,6,7,15,19,21,25,30,34,40,44,46,47,13,27].map(inst);
     markMap(s, 4, 0); startBattle(s, "elite");
     s.battle.enemies = [
@@ -113,24 +118,27 @@ function stage(shot) {
         draw: 0, energy: 0, heal: 0, text: "Their next move, now yours. Free. Single use." } },
       { id: 19 }, { id: 7 }, { id: 36, tears: 2 }, { id: 15 }]);
     s.battle.draw = s.deck.slice(0, 10); s.battle.discard = s.deck.slice(10, 16);
-    s.flash = "The Golem's 16-damage move is in YOUR hand now. It does nothing this turn.";
+    s.flash = "Press F to FORGE “Compound Interest” into Chandelier Drop — 38 damage + ECHO.";
     s.log = ["STOLE “Compound Interest” (16) from Ledger Golem.",
-      "Ledger Golem stood empty-handed.", "Chandelier Drop is waiting for 3 Energy."];
+      "Ledger Golem stood empty-handed.", "FORGE ready: stolen intent + your card."];
   } else if (shot === "boss") {
-    s.act = 2; s.hp = 33; s.gold = 264; s.relics = [2, 1, 8, 11, 4];
-    s.stolenTotal = 18; s.tornTotal = 6; s.battlesWon = 17;
-    s.deck = [0,1,6,7,9,15,16,19,21,25,30,34,36,40,44,46,47,13,18,27,42,45].map(inst);
-    markMap(s, 5, 1); startBattle(s, "boss");
+    s.act = 4; s.hp = 33; s.gold = 264; s.relics = [2, 12, 13, 1, 8, 11];
+    s.stolenTotal = 31; s.forgedTotal = 12; s.tornTotal = 9; s.battlesWon = 34;
+    s.deck = [0,1,6,7,9,15,16,19,21,25,30,34,36,40,44,46,47,13,18,27,42,45,48,53,60,71,84,95].map(inst);
+    markMap(s, 7, 1); startBattle(s, "boss");
     s.battle.enemies = [
       { id: 13, name: "The Author", hp: 41, maxHp: 130, block: 0, strength: 4, vulnerable: 0,
         intent: { kind: "attack", value: 22, label: "Kill Your Darling" }, stolenFrom: false }];
     s.battle.turn = 6; s.battle.energy = 3; s.battle.maxEnergy = 4; s.battle.block = 12;
-    setHand(s, [{ id: 47 }, { id: 36, tears: 2 }, { id: 8 }, { id: 9 }, { id: 21 }]);
-    s.battle.draw = s.deck.slice(0, 15); s.battle.discard = s.deck.slice(15, 22);
-    s.flash = "Steal “Kill Your Darling” (22) — or let it land through 12 Block.";
-    s.log = ["The Author used Rewrite You for 17 (5 through).",
+    setHand(s, [
+      { stolen: { name: "Forged: Rewrite You + Your Own Signature", cost: 3, kind: "forged", dmg: 37, block: 10, draw: 0,
+        energy: 0, heal: 0, text: "Both effects. Echoes at half." } },
+      { id: 36, tears: 2 }, { id: 95 }, { id: 9 }, { id: 21 }]);
+    s.battle.draw = s.deck.slice(0, 19); s.battle.discard = s.deck.slice(19, 28);
+    s.flash = "Steal “Kill Your Darling” (22) and FORGE it — or play the 37-damage forged card now.";
+    s.log = ["FORGED “Rewrite You + Your Own Signature” = 37 damage + 10 Block.",
       "Last Page is torn 2/3 — splitting it deals 52, then it is gone.",
-      "18 intents stolen this run."];
+      "31 intents stolen · 12 forged this run."];
   }
 }
 
